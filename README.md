@@ -86,15 +86,15 @@ Only the public pages of your own website are read, and the index stays on your 
 
 ## Running cost
 
-The default model is Claude Opus 5.5 (`claude-opus-5-5`). You can switch with the `MODEL` setting. Estimated cost per 1,000 answered questions, assuming about 3,000 input tokens (instructions plus six passages) and 150 output tokens per question at Anthropic list prices:
+The default model is Claude Sonnet 5.5 (`claude-sonnet-5-5`), which is accurate enough for answering from your own pages at a fraction of the top model's price. You can switch with the `MODEL` setting: `claude-haiku-5-5` for the lowest cost, `claude-opus-5-5` for the strongest answers. Estimated cost per 1,000 answered questions, assuming about 3,000 input tokens (instructions plus six passages) and 150 output tokens per question at Anthropic list prices:
 
 | Model | Input per 1M tokens | Output per 1M tokens | About per 1,000 questions |
 |---|---|---|---|
-| `claude-opus-5-5` (default) | $4.00 | $20.00 | $15.00 |
-| `claude-sonnet-5-5` | $2.00 | $10.00 | $7.50 |
+| `claude-sonnet-5-5` (default) | $2.00 | $10.00 | $7.50 |
+| `claude-opus-5-5` | $4.00 | $20.00 | $15.00 |
 | `claude-haiku-5-5` | $0.10 | $0.50 | $0.40 |
 
-A shop that gets 300 questions a month on the default model pays roughly $4.50 a month in model usage. `GET /api/stats` shows the running estimate for your server. Prices for OpenAI models are not built in, so the estimate shows 0 for them; check OpenAI's pricing page.
+A shop that gets 300 questions a month on the default model pays roughly $2.25 a month in model usage. `GET /api/stats` shows the running estimate for your server. Prices for OpenAI models are not built in, so the estimate shows 0 for them; check OpenAI's pricing page.
 
 ## Configuration
 
@@ -106,7 +106,7 @@ All settings are environment variables. A `.env` file in the working directory i
 | `BUSINESS_NAME` | `Our website` | Name shown in the widget header and used in the prompt |
 | `ANTHROPIC_API_KEY` | empty | Anthropic key. Used first when both keys are set |
 | `OPENAI_API_KEY` | empty | OpenAI key, used when no Anthropic key is set |
-| `MODEL` | `claude-opus-5-5` or `gpt-4o-mini` | Model id for the chosen provider |
+| `MODEL` | `claude-sonnet-5-5` or `gpt-4o-mini` | Model id for the chosen provider |
 | `MAX_PAGES` | `200` | Maximum number of pages to crawl |
 | `CRAWL_DELAY_SECONDS` | `0.5` | Pause between page requests |
 | `HANDOFF_EMAIL` | empty | Email shown when the widget cannot answer |
