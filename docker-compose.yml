@@ -1,0 +1,13 @@
+services:
+  ask-my-website:
+    build: .
+    image: ask-my-website:0.1
+    container_name: ask-my-website
+    env_file: .env
+    environment:
+      DATA_DIR: /app/data
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
