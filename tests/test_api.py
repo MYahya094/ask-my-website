@@ -175,12 +175,55 @@ def test_stats_count_answers_and_cost(settings: Settings, sample_index: SearchIn
     client = next(make_client(settings, provider, sample_index))
 
     before = client.get("/api/stats").json()
-    assert before == {"pages": 3, "chunks": 3, "questions_answered": 0, "estimated_cost_usd": 0.0}
+    assert before == {
+        "pages": 3,
+        "chunks": 3,
+        "questions_answered": 0,
+        "handoffs": 0,
+        "handoff_rate": 0.0,
+        "model_calls_skipped": 0,
+        "estimated_cost_usd": 0.0,
+    }
 
     client.post("/api/ask", json={"question": "opening hours"})
     after = client.get("/api/stats").json()
     assert after["questions_answered"] == 1
     assert after["estimated_cost_usd"] == pytest.approx(0.006)
+
+
+def test_stats_count_handoffs_and_skipped_model_calls(
+    settings: Settings, sample_index: SearchIndex
+) -> None:
+    provider = FakeProvider(
+        text=f"{NO_ANSWER_TEXT} You can email hello@example.com. {HANDOFF_MARKER}"
+    )
+    client = next(make_client(settings, provider, sample_index))
+
+    client.post("/api/ask", json={"question": "Do you deliver bread to Mars?"})
+    client.post("/api/ask", json={"question": "xyzzy plugh frobnicate"})
+    stats = client.get("/api/stats").json()
+
+    assert stats["questions_answered"] == 2
+    assert stats["handoffs"] == 2
+    assert stats["handoff_rate"] == 1.0
+    assert stats["model_calls_skipped"] == 1, "no matching passage means no model call"
+    assert len(provider.calls) == 1
+    assert "Mars" not in str(stats), "stats are public, so they never include visitor questions"
+
+
+def test_stats_handoff_rate_mixes_answers_and_handoffs(
+    settings: Settings, sample_index: SearchIndex
+) -> None:
+    client = next(make_client(settings, FakeProvider(), sample_index))
+    client.post("/api/ask", json={"question": "opening hours"})
+    client.post("/api/ask", json={"question": "opening hours"})
+    client.post("/api/ask", json={"question": "opening hours"})
+    client.post("/api/ask", json={"question": "xyzzy plugh frobnicate"})
+    stats = client.get("/api/stats").json()
+
+    assert stats["handoffs"] == 1
+    assert stats["handoff_rate"] == 0.25
+    assert stats["model_calls_skipped"] == 1
 
 
 def test_cors_header_for_allowed_origin(client: TestClient) -> None:

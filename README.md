@@ -98,7 +98,7 @@ The default model is Claude Sonnet 5.5 (`claude-sonnet-5-5`), which is accurate 
 | `claude-opus-5-5` | $4.00 | $20.00 | $15.00 |
 | `claude-haiku-5-5` | $0.10 | $0.50 | $0.40 |
 
-A shop that gets 300 questions a month on the default model pays roughly $2.25 a month in model usage. `GET /api/stats` shows the running estimate for your server. Prices for OpenAI models are not built in, so the estimate shows 0 for them; check OpenAI's pricing page.
+A shop that gets 300 questions a month on the default model pays roughly $2.25 a month in model usage. `GET /api/stats` shows the running estimate for your server, plus how many questions were handed over to you and how many never needed a model call. Prices for OpenAI models are not built in, so the estimate shows 0 for them; check OpenAI's pricing page.
 
 ## Configuration
 
@@ -124,7 +124,7 @@ All settings are environment variables. A `.env` file in the working directory i
 ## For developers
 
 - Package layout: `src/ask_my_website/` with `config.py`, `crawler.py`, `extract.py`, `chunker.py`, `index.py`, `providers.py`, `answer.py`, `ratelimit.py`, `api.py`, `cli.py` and the plain JS and CSS widget in `static/`.
-- API: `POST /api/ask` with `{"question": "...", "history": [{"role": "user", "content": "..."}]}` returns `{"answer", "sources": [{"url", "title"}], "handoff", "handoff_email", "handoff_phone"}`. `GET /api/stats`, `GET /health`, `GET /widget.js`, `GET /widget.css`, and `GET /` for the demo page.
+- API: `POST /api/ask` with `{"question": "...", "history": [{"role": "user", "content": "..."}]}` returns `{"answer", "sources": [{"url", "title"}], "handoff", "handoff_email", "handoff_phone"}`. `GET /api/stats` returns `pages`, `chunks`, `questions_answered`, `handoffs`, `handoff_rate`, `model_calls_skipped` and `estimated_cost_usd` (counts only: visitor questions stay in the answer log and are never exposed there), `GET /health`, `GET /widget.js`, `GET /widget.css`, and `GET /` for the demo page.
 - Providers implement `answer(system, messages) -> ProviderResult(text, input_tokens, output_tokens, model)`. `FakeProvider` is used in tests; nothing in the test suite touches the network.
 - The Anthropic provider uses the official `anthropic` SDK with `output_config={"effort": "low"}`, which suits short factual answers on current Claude models. The OpenAI provider uses the official `openai` SDK Chat Completions API.
 - If the server sits behind a reverse proxy, the first `X-Forwarded-For` address is used for rate limiting and `X-Forwarded-Proto` for the widget URL.

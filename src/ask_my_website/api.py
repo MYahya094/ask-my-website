@@ -74,6 +74,9 @@ class StatsResponse(BaseModel):
     pages: int
     chunks: int
     questions_answered: int
+    handoffs: int
+    handoff_rate: float
+    model_calls_skipped: int
     estimated_cost_usd: float
 
 
@@ -91,6 +94,8 @@ class AppState:
         self.index = index
         self.limiter = SlidingWindowRateLimiter(settings.rate_limit_per_minute, 60.0)
         self.questions_answered = 0
+        self.handoffs = 0
+        self.model_calls_skipped = 0
         self.cost_total_usd = 0.0
         self.lock = threading.Lock()
 
@@ -107,11 +112,19 @@ class AppState:
             self._provider = pick_provider(self.settings)
         return self._provider
 
-    def record(self, cost_usd: float) -> None:
-        """Count one answered question and its estimated cost."""
+    def record(self, cost_usd: float, handoff: bool = False, model_called: bool = True) -> None:
+        """Count one answered question, whether it was handed over, and its estimated cost.
+
+        Only counts are kept here. Visitor questions stay in the answer log, because
+        ``/api/stats`` is public and must not expose what people typed.
+        """
         with self.lock:
             self.questions_answered += 1
             self.cost_total_usd += cost_usd
+            if handoff:
+                self.handoffs += 1
+            if not model_called:
+                self.model_calls_skipped += 1
 
 
 def client_ip(request: Request) -> str:
@@ -231,6 +244,13 @@ def create_app(
             pages=state.index.pages if state.index else 0,
             chunks=len(state.index) if state.index else 0,
             questions_answered=state.questions_answered,
+            handoffs=state.handoffs,
+            handoff_rate=(
+                round(state.handoffs / state.questions_answered, 3)
+                if state.questions_answered
+                else 0.0
+            ),
+            model_calls_skipped=state.model_calls_skipped,
             estimated_cost_usd=round(state.cost_total_usd, 6),
         )
 
@@ -273,7 +293,7 @@ def create_app(
                 status_code=502, detail="The answer service is unavailable right now"
             ) from exc
         elapsed_ms = int((time.perf_counter() - started) * 1000)
-        state.record(result.cost_usd)
+        state.record(result.cost_usd, handoff=result.handoff, model_called=result.passages > 0)
         answer_log.info(
             "answer",
             extra={
