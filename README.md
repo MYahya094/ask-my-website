@@ -18,9 +18,13 @@ You need a website, a server or a laptop that can run Docker or Python, and an A
 
 ## Quick start with Docker
 
-Replace the values and run this once:
+Build the image once, then replace the values and run it:
 
 ```bash
+git clone https://github.com/MYahya094/ask-my-website
+cd ask-my-website
+docker build -t ask-my-website .
+
 docker run -d --name ask-my-website \
   -e SITE_URL=https://www.example.com \
   -e BUSINESS_NAME="Example Bakery" \
@@ -28,7 +32,7 @@ docker run -d --name ask-my-website \
   -e HANDOFF_EMAIL=hello@example.com \
   -v ./data:/app/data \
   -p 8000:8000 \
-  ghcr.io/myahya094/ask-my-website:0.1
+  ask-my-website
 ```
 
 On first start it crawls your site (a few minutes for 200 pages), saves the index in `./data`, and starts serving. Open http://localhost:8000 to try the widget and copy the embed snippet.
@@ -40,7 +44,7 @@ Prefer Compose? Copy `.env.example` to `.env`, fill it in, then run `docker comp
 Python 3.11 or newer is required.
 
 ```bash
-pipx install ask-my-website        # or: pip install ask-my-website
+pipx install git+https://github.com/MYahya094/ask-my-website
 export SITE_URL=https://www.example.com
 export BUSINESS_NAME="Example Bakery"
 export ANTHROPIC_API_KEY=sk-ant-...
