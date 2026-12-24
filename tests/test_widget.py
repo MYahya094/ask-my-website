@@ -33,8 +33,18 @@ def test_widget_js_has_base_url_and_business_name_injected(client: TestClient) -
     assert "prefers-reduced-motion" not in body, "motion rules live in the CSS file"
 
 
-def test_widget_js_honours_forwarded_proto(client: TestClient) -> None:
+def test_widget_js_ignores_forwarded_proto_without_a_proxy(client: TestClient) -> None:
     response = client.get("/widget.js", headers={"X-Forwarded-Proto": "https"})
+    assert 'var API_BASE = "http://testserver";' in response.text
+
+
+def test_widget_js_honours_forwarded_proto_behind_a_proxy(
+    make_settings, sample_index: SearchIndex
+) -> None:
+    settings = make_settings(trusted_proxies=1)
+    app = create_app(settings=settings, provider=FakeProvider(), index=sample_index)
+    with TestClient(app) as test_client:
+        response = test_client.get("/widget.js", headers={"X-Forwarded-Proto": "https"})
     assert 'var API_BASE = "https://testserver";' in response.text
 
 

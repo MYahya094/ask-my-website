@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ask-my-website"
-version = "0.1.1"
+version = "0.1.2"
 description = "Self-hosted chat widget that answers visitor questions only from your own website pages, with source links."
 readme = "README.md"
 license = { file = "LICENSE" }

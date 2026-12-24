@@ -118,6 +118,7 @@ All settings are environment variables. A `.env` file in the working directory i
 | `ALLOWED_ORIGINS` | `*` | Comma separated list of website origins allowed to call the API |
 | `DATA_DIR` | `./data` | Folder where the index is stored |
 | `RATE_LIMIT_PER_MINUTE` | `20` | Questions allowed per visitor IP per minute |
+| `TRUSTED_PROXIES` | `0` | Reverse proxies in front of the server. `0` ignores `X-Forwarded-*` headers; set `1` behind a single nginx or Caddy |
 | `MAX_QUESTION_CHARS` | `500` | Longest question accepted |
 | `TOP_K` | `6` | Passages sent to the model per question |
 
@@ -127,7 +128,7 @@ All settings are environment variables. A `.env` file in the working directory i
 - API: `POST /api/ask` with `{"question": "...", "history": [{"role": "user", "content": "..."}]}` returns `{"answer", "sources": [{"url", "title"}], "handoff", "handoff_email", "handoff_phone"}`. `GET /api/stats` returns `pages`, `chunks`, `questions_answered`, `handoffs`, `handoff_rate`, `model_calls_skipped` and `estimated_cost_usd` (counts only: visitor questions stay in the answer log and are never exposed there), `GET /health`, `GET /widget.js`, `GET /widget.css`, and `GET /` for the demo page.
 - Providers implement `answer(system, messages) -> ProviderResult(text, input_tokens, output_tokens, model)`. `FakeProvider` is used in tests; nothing in the test suite touches the network.
 - The Anthropic provider uses the official `anthropic` SDK with `output_config={"effort": "low"}`, which suits short factual answers on current Claude models. The OpenAI provider uses the official `openai` SDK Chat Completions API.
-- If the server sits behind a reverse proxy, the first `X-Forwarded-For` address is used for rate limiting and `X-Forwarded-Proto` for the widget URL.
+- Forwarded headers are only trusted when `TRUSTED_PROXIES` is set. With `TRUSTED_PROXIES=N`, the rate limit key is the `X-Forwarded-For` entry N places from the right (the address your own outermost proxy added), so a client cannot get a fresh window by sending a made up header. `X-Forwarded-Proto` is used for the widget URL under the same setting.
 
 Local development:
 

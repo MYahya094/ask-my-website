@@ -148,8 +148,27 @@ def test_rate_limit(make_settings: SettingsFactory, sample_index: SearchIndex) -
     assert blocked.status_code == 429
     assert blocked.headers["retry-after"] == "60"
 
-    other = client.post("/api/ask", json=payload, headers={"X-Forwarded-For": "203.0.113.9"})
-    assert other.status_code == 200, "a different client IP has its own window"
+    spoofed = client.post("/api/ask", json=payload, headers={"X-Forwarded-For": "203.0.113.9"})
+    assert spoofed.status_code == 429, "with no trusted proxy the header is ignored"
+
+
+def test_rate_limit_behind_one_proxy(
+    make_settings: SettingsFactory, sample_index: SearchIndex
+) -> None:
+    settings = make_settings(rate_limit_per_minute=1, trusted_proxies=1)
+    client = next(make_client(settings, FakeProvider(), sample_index))
+    payload = {"question": "opening hours"}
+
+    def ask(forwarded: str) -> int:
+        return client.post(
+            "/api/ask", json=payload, headers={"X-Forwarded-For": forwarded}
+        ).status_code
+
+    assert ask("198.51.100.7") == 200
+    assert ask("198.51.100.7") == 429
+    assert ask("203.0.113.1, 198.51.100.7") == 429, "a made up left entry does not help"
+    assert ask("203.0.113.2, 198.51.100.7") == 429
+    assert ask("198.51.100.8") == 200, "a different real visitor has its own window"
 
 
 def test_missing_index_returns_503(settings: Settings) -> None:

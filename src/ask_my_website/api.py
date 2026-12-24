@@ -127,18 +127,31 @@ class AppState:
                 self.model_calls_skipped += 1
 
 
-def client_ip(request: Request) -> str:
-    """Best effort client address, honouring the first X-Forwarded-For entry."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+def client_ip(request: Request, trusted_proxies: int = 0) -> str:
+    """The visitor's address, used as the rate limit key.
+
+    With ``trusted_proxies`` at 0 the X-Forwarded-For header is ignored, because
+    any client can send one. With N trusted proxies in front of the server, the
+    address is read N entries from the right: each proxy appends the address it
+    saw, so that entry was written by your own outermost proxy and the entries
+    to its left are whatever the client chose to send.
+    """
+    direct = request.client.host if request.client else "unknown"
+    if trusted_proxies < 1:
+        return direct
+    forwarded = request.headers.get("x-forwarded-for", "")
+    hops = [part.strip() for part in forwarded.split(",") if part.strip()]
+    if len(hops) < trusted_proxies:
+        return direct
+    return hops[-trusted_proxies]
 
 
-def public_base_url(request: Request) -> str:
-    """The URL visitors reach this server on, honouring X-Forwarded-Proto."""
+def public_base_url(request: Request, trusted_proxies: int = 0) -> str:
+    """The URL visitors reach this server on, honouring X-Forwarded-Proto behind a proxy."""
     base = str(request.base_url).rstrip("/")
-    proto = request.headers.get("x-forwarded-proto")
+    if trusted_proxies < 1:
+        return base
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[-1].strip()
     if proto in ("http", "https") and not base.startswith(proto + "://"):
         base = proto + "://" + base.split("://", 1)[1]
     return base
@@ -264,7 +277,7 @@ def create_app(
                 status_code=422,
                 detail=f"Question is too long (max {settings.max_question_chars} characters)",
             )
-        ip = client_ip(request)
+        ip = client_ip(request, settings.trusted_proxies)
         if not state.limiter.allow(ip):
             raise HTTPException(
                 status_code=429,
@@ -281,9 +294,7 @@ def create_app(
             log.error("provider not configured: %s", exc)
             raise HTTPException(status_code=503, detail="Answering is not configured") from exc
 
-        history: list[ChatMessage] = [
-            {"role": t.role, "content": t.content} for t in body.history
-        ]
+        history: list[ChatMessage] = [{"role": t.role, "content": t.content} for t in body.history]
         started = time.perf_counter()
         try:
             result = answer_question(question, history, state.index, provider_instance, settings)
@@ -321,7 +332,9 @@ def create_app(
 
     @app.get("/widget.js")
     def widget_js(request: Request) -> Response:
-        body = render_widget_js(public_base_url(request), settings.business_name)
+        body = render_widget_js(
+            public_base_url(request, settings.trusted_proxies), settings.business_name
+        )
         return Response(
             content=body,
             media_type="application/javascript; charset=utf-8",
@@ -335,6 +348,8 @@ def create_app(
 
     @app.get("/", response_class=HTMLResponse)
     def demo(request: Request) -> HTMLResponse:
-        return HTMLResponse(render_demo_page(public_base_url(request), settings))
+        return HTMLResponse(
+            render_demo_page(public_base_url(request, settings.trusted_proxies), settings)
+        )
 
     return app

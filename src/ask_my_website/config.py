@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     allowed_origins: str = Field(default="*", description="Comma separated list or *")
     data_dir: Path = Field(default=Path("./data"))
     rate_limit_per_minute: int = Field(default=20, ge=1)
+    trusted_proxies: int = Field(
+        default=0,
+        ge=0,
+        description="Reverse proxies in front of the server; 0 ignores X-Forwarded-* headers",
+    )
     max_question_chars: int = Field(default=500, ge=1)
     top_k: int = Field(default=6, ge=1)
 
